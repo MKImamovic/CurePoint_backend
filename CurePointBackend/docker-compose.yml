@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: curepoint-postgres
+    environment:
+      POSTGRES_DB: curepointdb
+      POSTGRES_USER: curepoint_user
+      POSTGRES_PASSWORD: curepoint123
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - curepoint-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U curepoint"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: curepoint-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@curepoint.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "5050:80"
+    networks:
+      - curepoint-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  curepoint-backend:
+    build: .
+    container_name: curepoint-backend
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/curepointdb
+      - SPRING_DATASOURCE_USERNAME=curepoint_user
+      - SPRING_DATASOURCE_PASSWORD=curepoint123
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - curepoint-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  curepoint-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
